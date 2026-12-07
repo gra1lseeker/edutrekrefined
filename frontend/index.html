@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EduTrek — админка</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/htmx.min.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <span class="logo">E</span>
+      <div>
+        <h1>EduTrek</h1>
+        <p>пилот бейджей · присутствие, обмен контактами, сигнал</p>
+      </div>
+    </div>
+    <div class="live">
+      <span class="dot"></span><span id="clock">--:--:--</span>
+      <button class="ghost" onclick="location.reload()">Обновить</button>
+    </div>
+  </header>
+
+  <section class="kpis" hx-get="/admin/stats" hx-trigger="load, every 5s" hx-swap="innerHTML">
+    <div class="kpi"><span class="kpi-label">Участники</span><b>—</b></div>
+    <div class="kpi"><span class="kpi-label">Метки</span><b>—</b></div>
+    <div class="kpi"><span class="kpi-label">События</span><b>—</b></div>
+    <div class="kpi"><span class="kpi-label">Наблюдения</span><b>—</b></div>
+  </section>
+
+  <div class="grid">
+    <section class="card wide">
+      <div class="card-head">
+        <h2>Присутствие</h2>
+        <span class="hint">обновление каждые 2 с · зона 30 с</span>
+      </div>
+      <div id="presence" hx-get="/admin/presence" hx-trigger="load, every 2s" hx-swap="innerHTML">
+        <p class="empty">Загрузка…</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Сигнал</h2>
+        <span class="hint">сглаженный RSSI, 10 мин</span>
+      </div>
+      <div class="chart-controls">
+        <select id="chartTag" aria-label="Метка для графика"></select>
+      </div>
+      <div class="chart-box">
+        <svg id="chart" viewBox="0 0 600 190" preserveAspectRatio="none"></svg>
+        <div class="chart-empty" id="chartEmpty" hidden>нет данных за окно</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Пользователи</h2>
+      <form hx-post="/admin/users" hx-target="#users" hx-swap="innerHTML">
+        <input name="name" placeholder="Имя" required>
+        <input name="email" placeholder="Email" type="email">
+        <button type="submit">Добавить</button>
+      </form>
+      <div id="users" hx-get="/admin/users" hx-trigger="load, every 10s" hx-swap="innerHTML"></div>
+    </section>
+
+    <section class="card">
+      <h2>Метки</h2>
+      <form hx-post="/admin/bind" hx-target="#tags" hx-swap="innerHTML">
+        <input name="tag_id" placeholder="T01" required>
+        <input name="user_id" placeholder="ID участника" inputmode="numeric">
+        <input name="label" placeholder="Подпись">
+        <button type="submit">Привязать</button>
+      </form>
+      <div id="tags" hx-get="/admin/tags" hx-trigger="load, every 10s" hx-swap="innerHTML"></div>
+    </section>
+
+    <section class="card wide">
+      <div class="card-head">
+        <h2>Контакты</h2>
+        <span class="hint">создаются автоматически при обмене</span>
+      </div>
+      <div id="contacts" hx-get="/admin/contacts" hx-trigger="load, every 5s" hx-swap="innerHTML"></div>
+    </section>
+
+    <section class="card wide">
+      <div class="card-head">
+        <h2>Взаимодействия</h2>
+        <span class="hint">последние 50 событий</span>
+      </div>
+      <div id="interactions" hx-get="/admin/interactions" hx-trigger="load, every 3s" hx-swap="innerHTML"></div>
+    </section>
+  </div>
+
+  <footer>
+    <span>EduTrek backend · SQLite + HTMX</span>
+    <span>API: /api/v1 · журнал: --log</span>
+  </footer>
+</div>
+</body>
+</html>

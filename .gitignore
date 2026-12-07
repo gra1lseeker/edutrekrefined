@@ -1,0 +1,20 @@
+# сборки
+backend/build/
+backend/bin/
+firmware/build/
+
+# окружения
+.venv/
+firmware/.venv/
+__pycache__/
+*.pyc
+
+# данные и артефакты
+*.db
+*.jsonl
+*.zip
+*.sha256
+
+# инструменты
+.multitool/
+.gigatool/

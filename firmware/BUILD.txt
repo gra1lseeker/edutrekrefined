@@ -1,0 +1,17 @@
+Arduino CLI 1.6.0 · ESP32 Core 4.0.0 · USB CDC On Boot
+T01
+Sketch uses 623881 bytes (47%) of program storage space. Maximum is 1310720 bytes.
+Global variables use 18740 bytes (5%) of dynamic memory, leaving 308940 bytes for local variables. Maximum is 327680 bytes.
+T02
+Sketch uses 623881 bytes (47%) of program storage space. Maximum is 1310720 bytes.
+Global variables use 18740 bytes (5%) of dynamic memory, leaving 308940 bytes for local variables. Maximum is 327680 bytes.
+S01
+Sketch uses 615396 bytes (46%) of program storage space. Maximum is 1310720 bytes.
+Global variables use 28240 bytes (8%) of dynamic memory, leaving 299440 bytes for local variables. Maximum is 327680 bytes.
+Проверки на компьютере, 5 декабря 2026 г.
+• tests/events.cpp — вход/выход, граница RSSI, два подтверждения, дубликаты, перезапуск, границы 9999/10000/10001 мс, переполнение счётчика и millis().
+• tests/receiver_queue.cpp — основной цикл и обработчик скетча с виртуальной очередью. В двух сценариях задержка обработки отличается от времени приёма, журнал сверяется построчно.
+• bash -n flash.sh и log-stand.sh. tests/log_stand.py — приём по Linux PTY, строка CRLF по частям, добавление в журнал, SIGTERM, восстановление настроек порта.
+• flash.sh — роли, плохие аргументы, каталог с пробелами, проверка SHA-256 и отказ после повреждения бинарника. Вызов write-flash и его аргументы проверены с подменой esptool.
+• esptool 5.3.1 — image-info для загрузчика и приложения каждой роли. Три образа по 4 МиБ, собранные merge-bin с адресами из flash.sh, побайтово совпадают с merged.bin от Arduino CLI.
+• Физическая прошивка, связь по BLE, питание от батареи и работа на конкретной ревизии платы требуют проверки на стенде.
