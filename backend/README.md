@@ -92,7 +92,7 @@ make TOOLCHAIN="-B/usr/libexec/gcc/x86_64-linux-gnu/15/ -B/usr/lib/gcc/x86_64-li
 cd backend
 # venv прошивки лежит в ../firmware/.venv
 env -u APPIMAGE ../firmware/.venv/bin/python tools/receiver_bridge.py \
-    --port /dev/ttyACM2 --api http://127.0.0.1:8080
+    --port /dev/ttyACM2 --api http://127.0.0.1:8080 --mode median
 
 # без железа — прогон готового лога:
 python3 tools/receiver_bridge.py --replay ../firmware/stand.log --dry-run
@@ -102,11 +102,25 @@ python3 tools/receiver_bridge.py --replay ../firmware/stand.log --dry-run
 
 | Строка ресивера | Что уходит в API |
 |---|---|
-| `ENTER,S01,T02,-77,100689` | `observation` + `event kind=enter` |
-| `CLICK_SEEN,S01,T02,-79,95624` | `observation` + `event kind=click` |
+| `OBS,S01,T02,100689,-77` | Сырое и сглаженное наблюдение |
+| `ENTER,S01,T02,-77,100689` | `event kind=enter` и резервное наблюдение для старой прошивки |
+| `CLICK_SEEN,S01,T02,-79,95624` | `event kind=click` и резервное наблюдение для старой прошивки |
 | `CONTACT_EXCHANGE,T01,T02,95624,S01` | `event kind=exchange` (создаёт контакт) |
 | `LEAVE,S01,T02,99273` | `event kind=leave` |
-| `READY,...` | игнорируется |
+| `BOOT,S01` | Сбрасывает состояние этого приёмника в мосте |
+| `READY,...` | Информация о сканировании |
+
+Мост по умолчанию использует скользящую медиану. Режимы
+`--mode mean|median|ema|hampel-ema|kalman` и параметры
+`--window`, `--tau-ms`, `--reset-ms` можно менять без пересборки. Флаг
+`--backend-filter` возвращает обработку в серверный каскад.
+После первой строки `OBS` мост перестаёт дублировать выборки из
+`ENTER` и `CLICK_SEEN`. Режим фильтра не меняет событий прошивки.
+
+Для старого образа S01 доступны редкие выборки из событий. Для непрерывного
+ряда собери и загрузи актуальный `firmware/Receiver/Receiver.ino`.
+Прошивка `ReceiverTable` уже отправляла `OBS`. Для нескольких столов
+укажи уникальный `RECEIVER_ID` перед сборкой каждого.
 
 ## Структура
 
@@ -122,7 +136,7 @@ backend/
   src/signal_filter.*  каскад медиана -> EMA -> Калман, расстояние
   src/redis.{h,cpp}    опциональный RESP-клиент (SETEX/GET)
   third_party/         sqlite3, nlohmann/json
-  tools/               мост «ресивер -> API»
+  tools/               мост «ресивер -> API», пять фильтров и сравнение
   tests/               C++-тест фильтров, smoke-тест API
   docs/                API.md, TIMESERIES.md
 ```

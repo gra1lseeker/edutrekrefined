@@ -19,6 +19,7 @@ class SignalFilter {
   explicit SignalFilter(const SignalConfig& cfg = SignalConfig());
 
   double update(int rssi);                 // добавить отсчёт, вернуть сглаженное значение
+  double accept_smoothed(double value, std::size_t samples);
   double smoothed() const { return smoothed_; }
   double distance_m(double rssi_db) const; // оценка расстояния по модели log-distance
   std::size_t samples() const { return samples_; }
@@ -33,4 +34,5 @@ class SignalFilter {
   bool kalman_init_ = false;
   double smoothed_ = 0.0;
   std::size_t samples_ = 0;
+  bool external_ = false;
 };

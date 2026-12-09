@@ -14,6 +14,7 @@ SignalFilter::SignalFilter(const SignalConfig& cfg) : cfg_(cfg) {
 }
 
 double SignalFilter::update(int rssi) {
+  if (external_) *this = SignalFilter(cfg_);
   window_.push_back(rssi);
   while (window_.size() > cfg_.median_window) window_.pop_front();
 
@@ -47,6 +48,13 @@ double SignalFilter::update(int rssi) {
 
   smoothed_ = x_;
   ++samples_;
+  return smoothed_;
+}
+
+double SignalFilter::accept_smoothed(double value, std::size_t samples) {
+  smoothed_ = value;
+  samples_ = samples;
+  external_ = true;
   return smoothed_;
 }
 

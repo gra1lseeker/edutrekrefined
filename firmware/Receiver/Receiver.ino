@@ -49,6 +49,7 @@ void setup() {
   scanner.setWindow(100);
   scanner.setFilterDuplicates(false);
   scanner.onResult(onAdvertisement);
+  Serial.printf("BOOT,%s\n", STAND);
   lastScanAttempt = millis() - 1000;
 }
 
@@ -76,6 +77,7 @@ void loop() {
   expirePresence(now);
   const unsigned events = badges.observe(sample.packet, sample.rssi, now);
   const unsigned id = sample.packet.index + 1;
+  Serial.printf("OBS,%s,T%02u,%lu,%d\n", STAND, id, (unsigned long)now, sample.rssi);
   if (events & BadgeEvents::Enter)
     Serial.printf("ENTER,%s,T%02u,%d,%lu\n", STAND, id, sample.rssi, (unsigned long)now);
   if (events & BadgeEvents::Click)

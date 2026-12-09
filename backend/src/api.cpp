@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -21,15 +22,23 @@ struct SignalResult {
   std::size_t samples = 0;
 };
 
+struct FilteredObservation {
+  double smoothed;
+  std::size_t samples;
+  std::string mode;
+};
+
 SignalResult signal_update(AppState& state, const std::string& tag, const std::string& receiver,
-                           int rssi) {
+                           int rssi, const std::optional<FilteredObservation>& filtered) {
   std::lock_guard<std::mutex> lock(state.filters_mu);
-  const std::string key = tag + "|" + receiver;
+  const auto key = std::make_pair(tag, receiver);
   auto it = state.filters.find(key);
   if (it == state.filters.end()) {
     it = state.filters.emplace(key, SignalFilter(state.signal_cfg)).first;
   }
-  const double smoothed = it->second.update(rssi);
+  const double smoothed = filtered
+      ? it->second.accept_smoothed(filtered->smoothed, filtered->samples)
+      : it->second.update(rssi);
   return {smoothed, it->second.distance_m(smoothed), it->second.samples()};
 }
 }  // namespace
@@ -45,26 +54,63 @@ HttpResponse api_observation(AppState& state, const HttpRequest& request) {
   } catch (const std::exception&) {
     return json_error("invalid json", 400);
   }
-  const std::string tag = body.value("tag_id", "");
-  const std::string receiver = body.value("receiver_id", "");
+  if (!body.is_object() || !body.contains("tag_id") || !body["tag_id"].is_string() ||
+      !body.contains("receiver_id") || !body["receiver_id"].is_string()) {
+    return json_error("tag_id and receiver_id required", 400);
+  }
+  const std::string tag = body["tag_id"].get<std::string>();
+  const std::string receiver = body["receiver_id"].get<std::string>();
   if (tag.empty() || receiver.empty()) return json_error("tag_id and receiver_id required", 400);
   if (!body.contains("rssi") || !body["rssi"].is_number_integer()) {
     return json_error("rssi (integer) required", 400);
   }
-  const int rssi = body["rssi"].get<int>();
-  if (rssi < -127 || rssi > 20) return json_error("rssi out of range", 400);
+  const double raw = body["rssi"].get<double>();
+  if (raw < -127 || raw > 20) return json_error("rssi out of range", 400);
+  const int rssi = static_cast<int>(raw);
+  if (body.contains("ts_ms")) {
+    const auto& stamp = body["ts_ms"];
+    if (!stamp.is_number_integer() ||
+        (stamp.is_number_unsigned() &&
+         stamp.get<unsigned long long>() > std::numeric_limits<long long>::max())) {
+      return json_error("ts_ms must be a signed 64-bit integer", 400);
+    }
+  }
   const long long ts_ms = body.value("ts_ms", now_epoch() * 1000LL);
 
-  SignalResult signal = signal_update(state, tag, receiver, rssi);
+  std::optional<FilteredObservation> filtered;
+  if (body.contains("filter")) {
+    const auto& input = body["filter"];
+    if (!input.is_object() || !input.contains("mode") || !input["mode"].is_string() ||
+        !input.contains("smoothed") || !input["smoothed"].is_number() ||
+        !input.contains("samples") || !input["samples"].is_number_integer()) {
+      return json_error("filter needs mode, smoothed (number) and samples (integer)", 400);
+    }
+    const std::string mode = input["mode"].get<std::string>();
+    const double smoothed = input["smoothed"].get<double>();
+    const double samples = input["samples"].get<double>();
+    if (mode != "mean" && mode != "median" && mode != "ema" &&
+        mode != "hampel-ema" && mode != "kalman") {
+      return json_error("unknown filter mode", 400);
+    }
+    if (!std::isfinite(smoothed) || smoothed < -127 || smoothed > 20 ||
+        samples < 1 || samples > 2147483647) {
+      return json_error("filter values out of range", 400);
+    }
+    filtered = FilteredObservation{smoothed, static_cast<std::size_t>(samples), mode};
+  }
+
+  SignalResult signal = signal_update(state, tag, receiver, rssi, filtered);
   state.db.add_observation(tag, receiver, rssi, ts_ms, signal.smoothed, signal.distance, now_epoch());
-  append_journal(state, {{"t", now_epoch()},
+  json record = {{"t", now_epoch()},
                          {"type", "observation"},
                          {"tag_id", tag},
                          {"receiver_id", receiver},
                          {"rssi", rssi},
                          {"ts_ms", ts_ms},
                          {"smoothed", signal.smoothed},
-                         {"distance_m", signal.distance}});
+                         {"distance_m", signal.distance}};
+  if (filtered) record["filter_mode"] = filtered->mode;
+  append_journal(state, record);
 
   return json_response({{"ok", true},
                         {"tag_id", tag},
@@ -315,7 +361,7 @@ HttpResponse api_signal(AppState& state, const HttpRequest& request) {
   const std::string receiver = request.param("receiver_id");
   if (tag.empty() || receiver.empty()) return json_error("tag_id and receiver_id required", 400);
   std::lock_guard<std::mutex> lock(state.filters_mu);
-  const auto it = state.filters.find(tag + "|" + receiver);
+  const auto it = state.filters.find({tag, receiver});
   if (it == state.filters.end()) {
     return json_response({{"ok", true}, {"samples", 0}, {"smoothed", nullptr}});
   }

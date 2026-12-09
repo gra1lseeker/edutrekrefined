@@ -6,6 +6,7 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 
@@ -18,7 +19,7 @@ struct AppState {
   SignalConfig signal_cfg;
 
   std::mutex filters_mu;
-  std::map<std::string, SignalFilter> filters;
+  std::map<std::pair<std::string, std::string>, SignalFilter> filters;
 
   std::mutex redis_mu;
   RedisClient redis;

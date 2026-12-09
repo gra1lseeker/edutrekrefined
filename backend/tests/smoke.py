@@ -230,6 +230,50 @@ def main() -> int:
         status, _, body = client.get("/admin/interactions")
         check("interactions fragment", status == 200 and "exchange" in body)
 
+        print("receiver middleware")
+        trace = os.path.join(tmp, "receiver.log")
+        with open(trace, "w", encoding="utf-8") as handle:
+            handle.write(
+                "BOOT,R01\n"
+                "OBS,R01,T09,0,-80\n"
+                "OBS,R01,T09,250,-80\n"
+                "OBS,R01,T09,500,-80\n"
+                "OBS,R01,T09,750,-40\n"
+                "ENTER,R01,T09,-40,750\n"
+                "OBS,R02,T09,750,-50\n"
+            )
+        replay = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "tools", "receiver_bridge.py"), "--replay", trace,
+             "--api", client.base, "--mode", "hampel-ema"],
+            capture_output=True, text=True, timeout=15,
+        )
+        check("HTTP replay accepted 5 observations and one event",
+              replay.returncode == 0 and "6 request(s), 0 failure(s)" in replay.stdout,
+              replay.stdout + replay.stderr)
+        status, data, _ = client.get("/api/v1/signal?tag_id=T09&receiver_id=R01")
+        check("no double smoothing and no duplicate event observations",
+              status == 200 and data["samples"] == 4 and data["smoothed"] == -80, str(data))
+        status, data, _ = client.get("/api/v1/signal?tag_id=T09&receiver_id=R02")
+        check("another receiver has independent state",
+              status == 200 and data["samples"] == 1 and data["smoothed"] == -50, str(data))
+        status, data, _ = client.get("/api/v1/observations?tag_id=T09&receiver_id=R01")
+        latest = data["items"][0]
+        check("database keeps raw and smoothed",
+              status == 200 and latest["rssi"] == -40 and latest["smoothed"] == -80, str(latest))
+        status, data, _ = client.get("/api/v1/series?tag_id=T09&receiver_id=R01&bucket_s=1&window_s=60")
+        check("receiver uptime mapped to graph time", status == 200 and bool(data["items"]), str(data))
+        status, _, _ = client.post(
+            "/api/v1/observations",
+            {"tag_id": "T09", "receiver_id": "R01", "rssi": -64,
+             "filter": {"mode": "median", "smoothed": -130, "samples": 1}},
+        )
+        check("invalid upstream estimate rejected", status == 400)
+        status, data, _ = client.post(
+            "/api/v1/observations", {"tag_id": "T09", "receiver_id": "R01", "rssi": -74}
+        )
+        check("old client can return to backend filter",
+              status == 200 and data["samples"] == 1 and data["smoothed"] == -74, str(data))
+
         print()
         if failures:
             print(f"FAILED: {failures} check(s)")

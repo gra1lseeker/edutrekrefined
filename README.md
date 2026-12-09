@@ -33,7 +33,7 @@ API). Железо можно поменять, не трогая сервер; 
 ```bash
 cd backend
 make                 # сборка, без внешних зависимостей
-make test            # тесты фильтров + smoke API (47 проверок)
+make test            # фильтры, мост и smoke-тест API
 ./bin/edutrek-backend --port 8080 --db edutrek.db --log edutrek.jsonl
 ```
 
@@ -46,7 +46,7 @@ make test            # тесты фильтров + smoke API (47 провер�
 # окружение для pyserial уже есть в firmware/.venv
 cd backend
 env -u APPIMAGE ../firmware/.venv/bin/python tools/receiver_bridge.py \
-    --port /dev/ttyACM2 --api http://127.0.0.1:8080
+    --port /dev/ttyACM2 --api http://127.0.0.1:8080 --mode median
 ```
 
 Без железа — прогон сохранённого лога:
@@ -81,15 +81,18 @@ bash flash.sh T02 --check          # только проверить контр�
 
 | Строка | Смысл |
 |---|---|
+| `OBS,S01,T02,100689,-77` | RSSI одного принятого пакета |
 | `ENTER,S01,T02,-77,100689` | метка вошла в зону |
 | `CLICK_SEEN,S01,T02,-79,95624` | нажатие кнопки на метке |
 | `CONTACT_EXCHANGE,T01,T02,95624,S01` | обмен контактами (обе метки рядом) |
 | `LEAVE,S01,T02,99273` | метка вышла из зоны |
 | `READY,SCAN,S01` | ресивер жив (раз в минуту) |
 
-Мост превращает `ENTER`/`CLICK_SEEN` в наблюдение RSSI + событие, а
-`CONTACT_EXCHANGE` — в событие, из которого сервер создаёт контакт между
-пользователями.
+Мост фильтрует каждую пару «приёмник + метка» и отправляет сырой и
+сглаженный RSSI. После начала потока `OBS` значения из `ENTER` и
+`CLICK_SEEN` идут только в события. Для непрерывного потока S01 собери
+актуальный `firmware/Receiver/Receiver.ino`. Пять режимов и их сравнение
+описаны в [документации сигнала](backend/docs/TIMESERIES.md).
 
 ## Тесты
 

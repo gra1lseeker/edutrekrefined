@@ -42,7 +42,8 @@ TagLast tags[MAX_TAGS];
 
 void onAdvertisement(const BLEAdvertisedDevice &device) {
   if (!device.haveName()) return;
-  const char *name = device.getName().c_str();
+  const auto advertisedName = device.getName();
+  const char *name = advertisedName.c_str();
   // Имя тега: EDU2_T01_XXXXXXXX_XXXX_X — берём "T01" как ID метки.
   if (strncmp(name, "EDU2_", 5) != 0) return;
   Reading sample;
@@ -109,6 +110,7 @@ void setup() {
   scanner.setFilterDuplicates(false);
   scanner.onResult(onAdvertisement);
   lastScanAttempt = millis() - 1000;
+  Serial.printf("BOOT,%s\n", RECEIVER_ID);
   Serial.printf("READY,SCAN,%s\n", RECEIVER_ID);
 }
 

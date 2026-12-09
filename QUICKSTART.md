@@ -71,7 +71,7 @@ bash flash.sh S01 /dev/ttyACM0    # ресивер
 ```bash
 # из корня архива; venv создан на шаге 3 в firmware/.venv
 firmware/.venv/bin/python backend/tools/receiver_bridge.py \
-    --port /dev/ttyACM2 --api http://127.0.0.1:8080
+    --port /dev/ttyACM2 --api http://127.0.0.1:8080 --mode median
 ```
 
 Без платы можно прогнать сохранённый журнал:
@@ -80,6 +80,11 @@ firmware/.venv/bin/python backend/tools/receiver_bridge.py \
 firmware/.venv/bin/python backend/tools/receiver_bridge.py \
     --replay firmware/stand.log --dry-run
 ```
+
+Для непрерывного RSSI с S01 прошей актуальный `firmware/Receiver/Receiver.ino`
+через Arduino IDE. Старый готовый образ поддерживается в режиме редких
+измерений из событий. Сравнение пяти режимов на синтетике:
+`python3 backend/tools/compare_rssi.py`.
 
 ## 5. Тесты
 

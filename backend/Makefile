@@ -42,6 +42,7 @@ build/sqlite3.o: third_party/sqlite3/sqlite3.c third_party/sqlite3/sqlite3.h
 test: $(BIN)
 	$(CXX) $(TOOLCHAIN) $(CXXFLAGS) $(INCLUDES) tests/signal_test.cpp src/signal_filter.cpp -o build/signal_test
 	./build/signal_test
+	python3 tests/test_rssi_bridge.py
 	python3 tests/smoke.py
 
 clean:
